@@ -3,7 +3,7 @@ import pg from "pg";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (databaseUrl === undefined) {
-  console.error("DATABASE_URL is not set: copy .env.example to .env");
+  console.error("DATABASE_URL is not set: use --env-file with your .env");
   process.exit(1);
 }
 

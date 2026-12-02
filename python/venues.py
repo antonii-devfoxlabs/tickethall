@@ -6,7 +6,7 @@ import psycopg
 
 database_url = os.environ.get("DATABASE_URL")
 if database_url is None:
-    sys.exit("DATABASE_URL is not set: copy .env.example to .env")
+    sys.exit("DATABASE_URL is not set: use --env-file with your .env")
 
 with psycopg.connect(database_url) as connection:
     rows = connection.execute(
