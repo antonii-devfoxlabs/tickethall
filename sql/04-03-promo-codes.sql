@@ -5,7 +5,7 @@ CREATE TABLE promo_codes (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   code text NOT NULL UNIQUE,
   discount numeric(8, 2) NOT NULL CHECK (discount > 0),
-  valid_until timestamptz NOT NULL
+  expires_at timestamptz NOT NULL
 );
 
 CREATE TABLE promo_code_events (
@@ -15,7 +15,7 @@ CREATE TABLE promo_code_events (
   PRIMARY KEY (promo_code_id, event_id)
 );
 
-INSERT INTO promo_codes (code, discount, valid_until)
+INSERT INTO promo_codes (code, discount, expires_at)
 VALUES
   ('SPRING', 3.30, '2027-05-01 00:00+01'),
   ('JAZZ', 4.20, '2027-06-01 00:00+01');
