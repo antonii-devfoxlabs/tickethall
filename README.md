@@ -27,6 +27,13 @@ docker compose exec db psql -U tickethall_admin -d tickethall
 From a GUI client, use host `localhost`, port `5432`, database
 `tickethall`, user `tickethall_admin` and the password from `.env`.
 
+Run a file of `sql/` from inside `psql`, where the folder is
+mounted read-only at `/sql`:
+
+```text
+\i /sql/02-01-events.sql
+```
+
 Stop it with `docker compose down`. The data stays in the volume
 `tickethall_tickethall-data` until you delete it with
 `docker compose down -v`.
@@ -36,6 +43,7 @@ Stop it with `docker compose down`. The data stays in the volume
 | Tag | After | What it adds |
 | --- | --- | --- |
 | `l1-m1` | Level 1, Module 1 | PostgreSQL 17 in Docker with a named volume |
+| `l1-m2` | Level 1, Module 2 | Tables `events` and `venues` in `sql/`, mounted at `/sql` |
 
 ## Checks
 
