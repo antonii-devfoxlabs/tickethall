@@ -7,10 +7,8 @@ import psycopg
 database_url = os.environ.get("DATABASE_URL")
 if database_url is None:
     sys.exit("DATABASE_URL is not set: use --env-file with your .env")
-if len(sys.argv) < 2:
-    sys.exit("Give a city: events_in_city.py Lisbon")
 
-city = sys.argv[1]
+city = input("City: ")
 query = """
     SELECT events.name, events.price
     FROM events JOIN venues ON venues.id = events.venue_id

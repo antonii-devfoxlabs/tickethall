@@ -1,4 +1,6 @@
 // Lesson 5.2: the events in one city, with the city as a parameter.
+import { createInterface } from "node:readline/promises";
+
 import pg from "pg";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -6,11 +8,13 @@ if (databaseUrl === undefined) {
   console.error("DATABASE_URL is not set: use --env-file with your .env");
   process.exit(1);
 }
-const city = process.argv[2];
-if (city === undefined) {
-  console.error("Give a city: events_in_city.ts Lisbon");
-  process.exit(1);
-}
+
+const terminal = createInterface({
+  input: process.stdin,
+  output: process.stdout,
+});
+const city = await terminal.question("City: ");
+terminal.close();
 
 const query = `
   SELECT events.name, events.price
