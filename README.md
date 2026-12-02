@@ -43,7 +43,7 @@ Stop it with `docker compose down`. The data stays in the volume
 | Tag | After | What it adds |
 | --- | --- | --- |
 | `l1-m1` | Level 1, Module 1 | PostgreSQL 17 in Docker with a named volume |
-| `l1-m2` | Level 1, Module 2 | Tables `events` and `venues` in `sql/`, mounted at `/sql`; nine events (one with no price yet, `NULL`), three venues, the home page's, the events page's and the venues page's queries; then the changes of lesson 2.5 (the Poetry Slam priced, the Tango Evening moved, the Summer Choir cancelled), leaving eight events |
+| `l1-m2` | Level 1, Module 2 | Tables `events` and `venues` in `sql/`, mounted at `/sql`; nine events (one with no price yet, `NULL`), three venues, the home page's, the events page's and the venues page's queries; the changes of lesson 2.5, leaving eight events; then both tables built again with rules (primary key, `NOT NULL`, `UNIQUE`, `CHECK`, `DEFAULT`), the "what's on" queries, and three bad rows that must be refused (`*.refused.sql`) |
 
 ## Checks
 
