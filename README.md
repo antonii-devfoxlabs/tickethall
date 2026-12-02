@@ -44,7 +44,7 @@ Stop it with `docker compose down`. The data stays in the volume
 | --- | --- | --- |
 | `l1-m1` | Level 1, Module 1 | PostgreSQL 17 in Docker with a named volume |
 | `l1-m2` | Level 1, Module 2 | Tables `events` and `venues` in `sql/`, mounted at `/sql`; nine events (one with no price yet, `NULL`), three venues, the home page's, the events page's and the venues page's queries; the changes of lesson 2.5, leaving eight events; then both tables built again with rules (primary key, `NOT NULL`, `UNIQUE`, `CHECK`, `DEFAULT`), the "what's on" queries, and three bad rows that must be refused (`*.refused.sql`) |
-| `l1-m3` | Level 1, Module 3 | `events` built again with `venue_id`, a foreign key to `venues`; `genres` and the table of pairs `event_genres` (many-to-many, `ON DELETE CASCADE` from events); venue 4, Ponte Club, with no events, genre 7, Folk, with none, the genres page's joins, the genres report's counts (`GROUP BY`, `HAVING`), and the pages' lists with a subquery, `EXISTS`, `UNION ALL` and `WITH` |
+| `l1-m3` | Level 1, Module 3 | `events` built again with `venue_id`, a foreign key to `venues`; `genres` and the table of pairs `event_genres` (many-to-many, `ON DELETE CASCADE` from events); venue 4, Ponte Club, with no events, genre 7, Folk, with none, the genres page's joins, the genres report's counts (`GROUP BY`, `HAVING`), the pages' lists with a subquery, `EXISTS`, `UNION ALL` and `WITH`; then `seats`, `orders` and `order_items`, the "tickets sold per event" report, and three checks that must find no rows (`*.check.sql`) |
 
 ## Checks
 
@@ -53,4 +53,5 @@ Stop it with `docker compose down`. The data stays in the volume
 and runs every file in `sql/` in name order with
 `psql -v ON_ERROR_STOP=1`. A file named `*.refused.sql` must fail:
 its first line is `-- expect: <text>`, and the error must contain
-that text.
+that text. A file named `*.check.sql` is a query that lists bad
+rows: it must find none.

@@ -49,6 +49,16 @@ jobs:
                 echo "::error file=$file::refused, but not with: $expected"
                 exit 1
               fi
+            elif [[ "$file" == *.check.sql ]]; then
+              output="$(docker compose exec -T db \
+                psql -X -A -t -v ON_ERROR_STOP=1 -U tickethall_admin \
+                -d tickethall < "$file")"
+              if [[ -n "$output" ]]; then
+                echo "$output"
+                echo "::error file=$file::found rows, must find none"
+                exit 1
+              fi
+              echo "no rows found"
             else
               docker compose exec -T db \
                 psql -v ON_ERROR_STOP=1 -U tickethall_admin \
