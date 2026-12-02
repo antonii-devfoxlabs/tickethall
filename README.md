@@ -44,6 +44,7 @@ Stop it with `docker compose down`. The data stays in the volume
 | --- | --- | --- |
 | `l1-m1` | Level 1, Module 1 | PostgreSQL 17 in Docker with a named volume |
 | `l1-m2` | Level 1, Module 2 | Tables `events` and `venues` in `sql/`, mounted at `/sql`; nine events (one with no price yet, `NULL`), three venues, the home page's, the events page's and the venues page's queries; the changes of lesson 2.5, leaving eight events; then both tables built again with rules (primary key, `NOT NULL`, `UNIQUE`, `CHECK`, `DEFAULT`), the "what's on" queries, and three bad rows that must be refused (`*.refused.sql`) |
+| `l1-m3` | Level 1, Module 3 | `events` built again with `venue_id`, a foreign key to `venues`; `genres` and the table of pairs `event_genres` (many-to-many, `ON DELETE CASCADE` from events) |
 
 ## Checks
 
