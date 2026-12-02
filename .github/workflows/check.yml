@@ -1,0 +1,62 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  database:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start PostgreSQL from compose.yaml
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait
+
+      - name: A database survives a new container
+        run: |
+          docker compose exec -T postgres \
+            createdb -U tickethall_admin practice
+          docker compose down
+          docker compose up -d --wait
+          docker compose exec -T postgres \
+            psql -U tickethall_admin -d practice -c '\conninfo'
+          docker compose exec -T postgres \
+            dropdb -U tickethall_admin practice
+
+      - name: Run the SQL files in order
+        run: |
+          shopt -s nullglob
+          for file in sql/*.sql; do
+            echo "::group::$file"
+            if [[ "$file" == *.refused.sql ]]; then
+              expected="$(head -n 1 "$file" | sed -n 's/^-- expect: //p')"
+              if [[ -z "$expected" ]]; then
+                echo "::error file=$file::first line must be -- expect: <text>"
+                exit 1
+              fi
+              if output="$(docker compose exec -T postgres \
+                psql -v ON_ERROR_STOP=1 -U tickethall_admin \
+                -d tickethall < "$file" 2>&1)"; then
+                echo "$output"
+                echo "::error file=$file::was accepted, must be refused"
+                exit 1
+              fi
+              echo "$output"
+              if [[ "$output" != *"$expected"* ]]; then
+                echo "::error file=$file::refused, but not with: $expected"
+                exit 1
+              fi
+            else
+              docker compose exec -T postgres \
+                psql -v ON_ERROR_STOP=1 -U tickethall_admin \
+                -d tickethall < "$file"
+            fi
+            echo "::endgroup::"
+          done
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose down -v

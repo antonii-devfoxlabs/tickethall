@@ -1,0 +1,47 @@
+# Tickethall
+
+The database of an event ticket booking service, built lesson by
+lesson in **Databases from Zero** on
+[devfoxlabs.com](https://www.devfoxlabs.com). Every person, venue and event
+in this repository is invented.
+
+## Start the database
+
+You need Docker with Docker Compose. In this folder:
+
+```bash
+cp .env.example .env    # then choose your own password in .env
+docker compose up -d --wait
+```
+
+On Windows PowerShell, copy the file with
+`Copy-Item .env.example .env`.
+
+PostgreSQL then listens on `localhost`, port `5432`, for this
+computer only. Connect from the terminal:
+
+```bash
+docker compose exec postgres psql -U tickethall_admin -d tickethall
+```
+
+From a GUI client, use host `localhost`, port `5432`, database
+`tickethall`, user `tickethall_admin` and the password from `.env`.
+
+Stop it with `docker compose down`. The data stays in the volume
+`tickethall_tickethall-data` until you delete it with
+`docker compose down -v`.
+
+## What each tag holds
+
+| Tag | After | What it adds |
+| --- | --- | --- |
+| `l1-m1` | Level 1, Module 1 | PostgreSQL 17 in Docker with a named volume |
+
+## Checks
+
+`.github/workflows/check.yml` starts the database with this
+`compose.yaml`, checks that a database survives a new container,
+and runs every file in `sql/` in name order with
+`psql -v ON_ERROR_STOP=1`. A file named `*.refused.sql` must fail:
+its first line is `-- expect: <text>`, and the error must contain
+that text.
