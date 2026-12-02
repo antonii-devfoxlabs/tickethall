@@ -117,6 +117,51 @@ jobs:
           { name: 'Harbour Hall', city: 'Lisbon' }
           { name: 'Ponte Club', city: 'Porto' }
           { name: 'Rua Stage', city: 'Porto' }"
+          check python "uv run --env-file ../.env events_in_city.py Lisbon" \
+          "('Lumen Quartet', Decimal('35.00'))
+          ('Harbour Jazz Trio', Decimal('42.00'))
+          ('Fado Night', Decimal('20.00'))
+          ('Tango Evening', Decimal('27.50'))
+          ('Late Jazz Session', Decimal('15.00'))"
+          check typescript "node --env-file=../.env events_in_city.ts Lisbon" \
+          "{ name: 'Lumen Quartet', price: '35.00' }
+          { name: 'Harbour Jazz Trio', price: '42.00' }
+          { name: 'Fado Night', price: '20.00' }
+          { name: 'Tango Evening', price: '27.50' }
+          { name: 'Late Jazz Session', price: '15.00' }"
+          check python "uv run --env-file ../.env buyer_orders.py ana@example.com" \
+          "(1, 'paid', Decimal('70.00'))"
+          check typescript "node --env-file=../.env buyer_orders.ts ana@example.com" \
+          "{ id: 1, status: 'paid', total: '70.00' }"
+
+      - name: Typed text stays a value
+        run: |
+          # Glued into the SQL, each input would rewrite the query. Sent
+          # as a parameter, it matches nothing and changes nothing.
+          for input in \
+            "x' UNION SELECT buyer_email, total FROM orders --" \
+            "x' OR '1'='1" \
+            "o'neil@example.com" \
+            "x'; DROP TABLE refunds; --"; do
+            for run in \
+              "python|uv run --env-file ../.env events_in_city.py" \
+              "python|uv run --env-file ../.env buyer_orders.py" \
+              "typescript|node --env-file=../.env events_in_city.ts" \
+              "typescript|node --env-file=../.env buyer_orders.ts"; do
+              folder="${run%%|*}"
+              command="${run#*|}"
+              echo "$folder: $command \"$input\""
+              output="$(cd "$folder" && $command "$input")"
+              if [[ -n "$output" ]]; then
+                echo "$output"
+                echo "::error file=$folder::printed rows for: $input"
+                exit 1
+              fi
+            done
+          done
+          docker compose exec -T db \
+            psql -U tickethall_admin -d tickethall -c '\dt refunds' \
+            | grep -q ' refunds '
 
       - name: Stop PostgreSQL
         if: always()

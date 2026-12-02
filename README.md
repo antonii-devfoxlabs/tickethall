@@ -62,6 +62,13 @@ npm install
 node --env-file=../.env events.ts
 ```
 
+Scripts that take what a person types, such as `events_in_city` and
+`buyer_orders`, send it as a parameter, never glued into the SQL:
+
+```bash
+uv run --env-file ../.env events_in_city.py Lisbon
+```
+
 ## What each tag holds
 
 | Tag | After | What it adds |
@@ -70,7 +77,7 @@ node --env-file=../.env events.ts
 | `l1-m2` | Level 1, Module 2 | Tables `events` and `venues` in `sql/`, mounted at `/sql`; nine events (one with no price yet, `NULL`), three venues, the home page's, the events page's and the venues page's queries; the changes of lesson 2.5, leaving eight events; then both tables built again with rules (primary key, `NOT NULL`, `UNIQUE`, `CHECK`, `DEFAULT`), the "what's on" queries, and three bad rows that must be refused (`*.refused.sql`) |
 | `l1-m3` | Level 1, Module 3 | `events` built again with `venue_id`, a foreign key to `venues`; `genres` and the table of pairs `event_genres` (many-to-many, `ON DELETE CASCADE` from events); venue 4, Ponte Club, with no events, genre 7, Folk, with none, the genres page's joins, the genres report's counts (`GROUP BY`, `HAVING`), the pages' lists with a subquery, `EXISTS`, `UNION ALL` and `WITH`; then `seats`, `orders` and `order_items`, the "tickets sold per event" report, and three checks that must find no rows (`*.check.sql`) |
 | `l1-m4` | Level 1, Module 4 | `sql/04-01-relationships.sql`, every foreign key read from `information_schema` (the lines of the ER diagram); `staff_members` and the table of pairs `venue_staff_members` (door staff, many-to-many with venues); the naming rules as a check (`04-01-names.check.sql`); `waitlist_entries`, the waiting list of a sold-out event; `refunds`, every column with its chosen type (an identity `id`, `numeric` money, a `CHECK` list, `timestamptz`); `promo_codes` and the table of pairs `promo_code_events`, the reviewed design of the module's project step. Thirteen tables, twelve foreign keys |
-| `l1-m5` | Level 1, Module 5 | `DATABASE_URL` in `.env.example`; `python/` (uv, psycopg) and `typescript/` (Node.js, node-postgres) with `events` and `venues` scripts that read the connection string from the environment |
+| `l1-m5` | Level 1, Module 5 | `DATABASE_URL` in `.env.example`; `python/` (uv, psycopg) and `typescript/` (Node.js, node-postgres) with `events` and `venues` scripts that read the connection string from the environment; `events_in_city` and `buyer_orders`, which send the typed city or email as a parameter, and a CI step that runs them with injection inputs |
 
 ## Checks
 
