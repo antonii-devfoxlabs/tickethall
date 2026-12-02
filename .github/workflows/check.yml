@@ -17,13 +17,13 @@ jobs:
 
       - name: A database survives a new container
         run: |
-          docker compose exec -T postgres \
+          docker compose exec -T db \
             createdb -U tickethall_admin practice
           docker compose down
           docker compose up -d --wait
-          docker compose exec -T postgres \
+          docker compose exec -T db \
             psql -U tickethall_admin -d practice -c '\conninfo'
-          docker compose exec -T postgres \
+          docker compose exec -T db \
             dropdb -U tickethall_admin practice
 
       - name: Run the SQL files in order
@@ -37,7 +37,7 @@ jobs:
                 echo "::error file=$file::first line must be -- expect: <text>"
                 exit 1
               fi
-              if output="$(docker compose exec -T postgres \
+              if output="$(docker compose exec -T db \
                 psql -v ON_ERROR_STOP=1 -U tickethall_admin \
                 -d tickethall < "$file" 2>&1)"; then
                 echo "$output"
@@ -50,7 +50,7 @@ jobs:
                 exit 1
               fi
             else
-              docker compose exec -T postgres \
+              docker compose exec -T db \
                 psql -v ON_ERROR_STOP=1 -U tickethall_admin \
                 -d tickethall < "$file"
             fi

@@ -21,7 +21,7 @@ PostgreSQL then listens on `localhost`, port `5432`, for this
 computer only. Connect from the terminal:
 
 ```bash
-docker compose exec postgres psql -U tickethall_admin -d tickethall
+docker compose exec db psql -U tickethall_admin -d tickethall
 ```
 
 From a GUI client, use host `localhost`, port `5432`, database
