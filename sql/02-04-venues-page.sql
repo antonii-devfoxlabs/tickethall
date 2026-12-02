@@ -6,7 +6,7 @@ SELECT id, name, city
 FROM venues
 WHERE capacity IS NULL;
 
--- Venue list: the largest first, an unknown capacity last.
+-- Venue list: the largest first, a missing capacity last.
 SELECT name,
   COALESCE(city || ' - ' || capacity || ' seats',
     city || ' - capacity not known') AS details
