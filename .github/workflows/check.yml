@@ -76,6 +76,48 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Set up uv for the Python scripts
+        uses: astral-sh/setup-uv@v10.4.1
+
+      - name: Set up Node.js for the TypeScript scripts
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Run the scripts
+        run: |
+          (cd typescript && npm ci)
+          # Each script must print exactly the rows the lessons show.
+          check() {
+            local folder="$1" command="$2" expected="$3"
+            echo "::group::$folder: $command"
+            output="$(cd "$folder" && $command)"
+            echo "$output"
+            if [[ "$output" != "$expected" ]]; then
+              echo "::error file=$folder::printed other rows than expected"
+              exit 1
+            fi
+            echo "::endgroup::"
+          }
+          check python "uv run --env-file ../.env events.py" \
+          "('Open Mic Night', Decimal('8.00'))
+          ('Lumen Quartet', Decimal('35.00'))
+          ('Night of Comedy', Decimal('18.50'))"
+          check python "uv run --env-file ../.env venues.py" \
+          "('Cais Garden', 'Lisbon')
+          ('Harbour Hall', 'Lisbon')
+          ('Ponte Club', 'Porto')
+          ('Rua Stage', 'Porto')"
+          check typescript "node --env-file=../.env events.ts" \
+          "{ name: 'Open Mic Night', price: '8.00' }
+          { name: 'Lumen Quartet', price: '35.00' }
+          { name: 'Night of Comedy', price: '18.50' }"
+          check typescript "node --env-file=../.env venues.ts" \
+          "{ name: 'Cais Garden', city: 'Lisbon' }
+          { name: 'Harbour Hall', city: 'Lisbon' }
+          { name: 'Ponte Club', city: 'Porto' }
+          { name: 'Rua Stage', city: 'Porto' }"
+
       - name: Stop PostgreSQL
         if: always()
         run: docker compose down -v
