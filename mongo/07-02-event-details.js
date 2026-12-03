@@ -58,7 +58,7 @@ db.event_details.find(
 db.event_details.find(
   {},
   { name: 1, min_age: 1, _id: 0 }
-).sort({ min_age: -1 }).limit(3)
+).sort({ min_age: -1, name: 1 }).limit(3)
 
 db.event_details.updateOne(
   { _id: 5 },
