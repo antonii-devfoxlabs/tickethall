@@ -46,6 +46,23 @@ services:
       timeout: 5s
       retries: 15
 
+  redis:
+    image: redis:8
+    command: redis-server --requirepass ${REDIS_PASSWORD:?copy .env.example to .env}
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - tickethall-redis:/data
+      - ./redis:/redis:ro
+    healthcheck:
+      test: redis-cli ping | grep PONG
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
 volumes:
   tickethall-data:
   tickethall-mongo:
+  tickethall-redis:

@@ -63,9 +63,23 @@ use tickethall
 The folder `mongo/` is mounted read-only at `/mongo`; run one of its
 files from inside `mongosh` with `load('/mongo/07-01-event-details.js')`.
 
+From lesson 7.3 on, it also starts Redis, on `localhost`, port
+`6379`, for this computer only, with the `REDIS_PASSWORD` from
+`.env`. Inside its container, `redis-cli` finds the password in the
+variable `REDISCLI_AUTH`, so you connect without typing it:
+
+```bash
+docker compose exec redis redis-cli
+```
+
+The folder `redis/` is mounted read-only at `/redis`; each file holds
+Redis commands, one a line. Run one from the terminal with
+`docker compose exec -T redis sh -c 'redis-cli < /redis/07-03-event-keys.redis'`.
+
 Stop it with `docker compose down`. The data stays in the volumes
-`tickethall_tickethall-data` and `tickethall_tickethall-mongo` until
-you delete them with `docker compose down -v`.
+`tickethall_tickethall-data`, `tickethall_tickethall-mongo` and
+`tickethall_tickethall-redis` until you delete them with
+`docker compose down -v`.
 
 ## Run the scripts
 
@@ -121,7 +135,7 @@ order behind.
 | `l1-m4` | Level 1, Module 4 | `sql/04-01-relationships.sql`, every foreign key read from `information_schema` (the lines of the ER diagram); `staff_members` and the table of pairs `venue_staff_members` (door staff, many-to-many with venues); the naming rules as a check (`04-01-names.check.sql`); `waitlist_entries`, the waiting list of a sold-out event; `refunds`, every column with its chosen type (an identity `id`, `numeric` money, a `CHECK` list, `timestamptz`); `promo_codes` and the table of pairs `promo_code_events`, the reviewed design of the module's project step. Thirteen tables, twelve foreign keys |
 | `l1-m5` | Level 1, Module 5 | `DATABASE_URL` in `.env.example`; `python/` (uv, psycopg) and `typescript/` (Node.js, node-postgres) with `events` and `venues` scripts that read the connection string from the environment; `events_in_city` and `buyer_orders`, which ask for a city or an email and send it as a parameter, and a CI step that runs them with injection inputs; the city page written three ways (SQL by hand, a query builder, an ORM: SQLAlchemy in Python, Drizzle in TypeScript), with the SQL each sends printed, and `buyer_orders_builder`; Eli's and Fay's orders placed in transactions (`sql/05-04-*`), one with a mistyped seat that must leave nothing behind, and `cancel_order`, which cancels an order and refunds it in one transaction; `migrations/` run by dbmate (a `dbmate` service in `compose.yaml`): `orders.id` becomes an identity and `orders.placed_at` records when an order was placed; three seats for the Harbour Jazz Trio and `place_order`, which places a whole order or none of it |
 | `l1-m6` | Level 1, Module 6 | A test bench for indexes: `load_test_tickets`, a million invented tickets made with `generate_series` (`sql/06-01-*`), on your laptop only, not part of the schema; searched by its indexed `code` and by its unindexed `buyer_email`; a second bench of a million invented events in a thousand invented venues (`sql/06-02-load-test-events.sql`), to measure the search for events by date and city; the migration `events_starts_at_index`, an index on `events.starts_at` for that search, and the search itself (`sql/06-02-events-by-date-and-city.sql`) |
-| `l1-m7` | Level 1, Module 7 | MongoDB 8 in `compose.yaml` (service `mongo`, its own password `MONGO_PASSWORD` in `.env`, volume `tickethall-mongo`, `mongo/` mounted at `/mongo`); the collection `event_details`, one document of details per event, its `_id` the event's id in PostgreSQL, written with `insertOne`, `insertMany`, `updateOne` and `updateMany` (`mongo/07-01-*.js`); queried with comparison and logical operators, `$exists`, dot notation, a projection, `sort` and `limit`, and changed with `$set`, `$inc` and `$unset` (`mongo/07-02-*.js`); a check of what it must hold after each lesson (`*.check.js`) |
+| `l1-m7` | Level 1, Module 7 | MongoDB 8 in `compose.yaml` (service `mongo`, its own password `MONGO_PASSWORD` in `.env`, volume `tickethall-mongo`, `mongo/` mounted at `/mongo`); the collection `event_details`, one document of details per event, its `_id` the event's id in PostgreSQL, written with `insertOne`, `insertMany`, `updateOne` and `updateMany` (`mongo/07-01-*.js`); queried with comparison and logical operators, `$exists`, dot notation, a projection, `sort` and `limit`, and changed with `$set`, `$inc` and `$unset` (`mongo/07-02-*.js`); a check of what it must hold after each lesson (`*.check.js`); Redis 8 (service `redis`, its own password `REDIS_PASSWORD`, volume `tickethall-redis`, `redis/` mounted at `/redis`): each event's page under `event:<id>:page` and a view counter under `event:<id>:views`, written with `SET`, `INCR` and `DEL` (`redis/07-03-*.redis`), and a check of the keys it must hold (`*.check.redis` against `*.check.out`) |
 
 ## Checks
 
@@ -136,6 +150,8 @@ that text. A file named `*.check.sql` is a query that lists bad
 rows: it must find none. The checks run after every other file, on
 the finished database. Then every file in `mongo/` runs in name order
 in MongoDB's database `tickethall`, and each `*.check.js` stops the
-run when a collection holds other documents than the lessons show. Last, every script in `python/` and
+run when a collection holds other documents than the lessons show. Then every file in `redis/` runs in name order through
+`redis-cli`, and each `*.check.redis` must print exactly its
+`*.check.out`. Last, every script in `python/` and
 `typescript/` runs and must print exactly the rows its lesson
 shows.

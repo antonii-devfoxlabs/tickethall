@@ -1,0 +1,13 @@
+SET event:4:page "<h1>Fado Night</h1>"
+GET event:4:page
+GET event:5:page
+EXISTS event:4:page
+INCR event:4:views
+INCR event:4:views
+INCR event:4:views
+GET event:4:views
+EXISTS event:4:page event:5:page event:4:views
+SET event:9:page "<h1>Poetry Slam</h1>"
+DEL event:9:page
+DEL event:9:page
+SCAN 0

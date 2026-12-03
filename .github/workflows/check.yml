@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Start PostgreSQL and MongoDB from compose.yaml
+      - name: Start PostgreSQL, MongoDB and Redis from compose.yaml
         run: |
           cp .env.example .env
           docker compose up -d --wait
@@ -119,6 +119,41 @@ jobs:
             echo "::group::$file"
             mongo_shell --file "/$file"
             echo "all counts match"
+            echo "::endgroup::"
+          done
+
+      - name: Run the Redis files and their checks
+        run: |
+          shopt -s nullglob
+          # From lesson 7.3: every file of redis/ runs in name order
+          # through redis-cli, one command a line, as the lessons type
+          # them. A refused command stops the run. A *.check.redis
+          # file runs last, and what it prints must be exactly its
+          # *.check.out.
+          redis_cli() {
+            docker compose exec -T redis redis-cli "$@"
+          }
+          for file in redis/*.redis; do
+            [[ "$file" == *.check.redis ]] && continue
+            echo "::group::$file"
+            output="$(redis_cli < "$file")"
+            echo "$output"
+            if grep -qE '^(ERR|WRONGTYPE|NOAUTH)' <<< "$output"; then
+              echo "::error file=$file::Redis refused a command"
+              exit 1
+            fi
+            echo "::endgroup::"
+          done
+          for file in redis/*.check.redis; do
+            expected="${file%.redis}.out"
+            echo "::group::$file"
+            output="$(redis_cli < "$file")"
+            echo "$output"
+            if [[ "$output" != "$(cat "$expected")" ]]; then
+              echo "::error file=$file::printed other values than $expected"
+              exit 1
+            fi
+            echo "all values match"
             echo "::endgroup::"
           done
 
