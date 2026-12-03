@@ -1,0 +1,5 @@
+TTL event:4:page
+TTL event:8:page
+TTL event:8:views
+GET event:8:views
+TTL event:5:page

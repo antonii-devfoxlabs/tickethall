@@ -1,0 +1,14 @@
+TTL event:4:page
+TTL event:5:page
+EXPIRE event:4:page 120
+TTL event:4:page
+PERSIST event:4:page
+TTL event:4:page
+SET event:9:page "<h1>Poetry Slam</h1>" EX 10
+TTL event:9:page
+GET event:9:page
+TTL event:9:page
+GET event:5:page
+SET event:5:page "<h1>Open Mic Night</h1><p>8.00</p>" EX 300
+GET event:5:page
+TTL event:5:page

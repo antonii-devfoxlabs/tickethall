@@ -2,5 +2,3 @@ EXISTS event:4:page event:8:page event:8:views event:4:views
 GET event:4:page
 GET event:8:page
 GET event:8:views
-EXISTS event:9:page
-DBSIZE

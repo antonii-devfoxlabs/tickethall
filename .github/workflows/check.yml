@@ -128,8 +128,10 @@ jobs:
           # From lesson 7.3: every file of redis/ runs in name order
           # through redis-cli, one command a line, as the lessons type
           # them. A refused command stops the run. A *.check.redis
-          # file runs last, and what it prints must be exactly its
-          # *.check.out.
+          # file runs last, and what it prints must match its
+          # *.check.out line by line. From lesson 7.4, a line may hold
+          # a pattern: [1-9]* stands for a TTL above 0, which counts
+          # down while the check runs.
           redis_cli() {
             docker compose exec -T redis redis-cli "$@"
           }
@@ -149,13 +151,44 @@ jobs:
             echo "::group::$file"
             output="$(redis_cli < "$file")"
             echo "$output"
-            if [[ "$output" != "$(cat "$expected")" ]]; then
+            mapfile -t wanted < "$expected"
+            mapfile -t printed <<< "$output"
+            if [[ "${#printed[@]}" != "${#wanted[@]}" ]]; then
               echo "::error file=$file::printed other values than $expected"
               exit 1
             fi
+            for line in "${!wanted[@]}"; do
+              # Unquoted on purpose: the expected line is a pattern.
+              # shellcheck disable=SC2053
+              if [[ "${printed[$line]}" != ${wanted[$line]} ]]; then
+                echo "::error file=$file::printed other values than $expected"
+                exit 1
+              fi
+            done
             echo "all values match"
             echo "::endgroup::"
           done
+
+      - name: A key with a lifetime is gone after it
+        run: |
+          # Lesson 7.4: Redis deletes a key when its TTL runs out, and
+          # a plain SET takes a lifetime away.
+          redis_cli() {
+            docker compose exec -T redis redis-cli "$@"
+          }
+          redis_cli SET ci:lifetime page EX 1
+          sleep 2
+          [[ "$(redis_cli EXISTS ci:lifetime)" == 0 ]] || {
+            echo "::error::a key outlived its lifetime"
+            exit 1
+          }
+          redis_cli SET ci:lifetime page EX 300
+          redis_cli SET ci:lifetime page
+          [[ "$(redis_cli TTL ci:lifetime)" == -1 ]] || {
+            echo "::error::a plain SET kept the lifetime"
+            exit 1
+          }
+          redis_cli DEL ci:lifetime
 
       - name: Set up uv for the Python scripts
         uses: astral-sh/setup-uv@v10.4.1

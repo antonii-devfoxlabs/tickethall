@@ -1,0 +1,4 @@
+SET event:4:page "<h1>Fado Night</h1><p>20.00</p>" EX 600
+EXPIRE event:8:page 600
+EXPIRE event:8:views 86400
+INCR event:8:views
