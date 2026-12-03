@@ -4,5 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
     "psycopg[binary]>=3.3.9",
+    "pymongo>=4.20.2",
+    "redis>=8.2.0",
     "sqlalchemy>=2.1.9",
 ]

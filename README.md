@@ -125,6 +125,15 @@ order for them inside a transaction. PostgreSQL picks the order's id;
 a seat that is sold or does not exist stops the script and leaves no
 order behind.
 
+`event_page` (from Module 7) asks for an event id and prints that
+event's page. It asks Redis first: a page kept there is a cache hit.
+On a miss it builds the page from the event's row in PostgreSQL and
+its details in MongoDB, keeps it in Redis for 300 seconds, and
+prints it. It reads `MONGO_URL` and `REDIS_URL` from `.env` as well,
+and needs the MongoDB and Redis clients: `pymongo` and `redis` in
+Python, `mongodb` and `redis` in TypeScript, installed by `uv run`
+and `npm install`.
+
 ## What each tag holds
 
 | Tag | After | What it adds |
@@ -135,7 +144,7 @@ order behind.
 | `l1-m4` | Level 1, Module 4 | `sql/04-01-relationships.sql`, every foreign key read from `information_schema` (the lines of the ER diagram); `staff_members` and the table of pairs `venue_staff_members` (door staff, many-to-many with venues); the naming rules as a check (`04-01-names.check.sql`); `waitlist_entries`, the waiting list of a sold-out event; `refunds`, every column with its chosen type (an identity `id`, `numeric` money, a `CHECK` list, `timestamptz`); `promo_codes` and the table of pairs `promo_code_events`, the reviewed design of the module's project step. Thirteen tables, twelve foreign keys |
 | `l1-m5` | Level 1, Module 5 | `DATABASE_URL` in `.env.example`; `python/` (uv, psycopg) and `typescript/` (Node.js, node-postgres) with `events` and `venues` scripts that read the connection string from the environment; `events_in_city` and `buyer_orders`, which ask for a city or an email and send it as a parameter, and a CI step that runs them with injection inputs; the city page written three ways (SQL by hand, a query builder, an ORM: SQLAlchemy in Python, Drizzle in TypeScript), with the SQL each sends printed, and `buyer_orders_builder`; Eli's and Fay's orders placed in transactions (`sql/05-04-*`), one with a mistyped seat that must leave nothing behind, and `cancel_order`, which cancels an order and refunds it in one transaction; `migrations/` run by dbmate (a `dbmate` service in `compose.yaml`): `orders.id` becomes an identity and `orders.placed_at` records when an order was placed; three seats for the Harbour Jazz Trio and `place_order`, which places a whole order or none of it |
 | `l1-m6` | Level 1, Module 6 | A test bench for indexes: `load_test_tickets`, a million invented tickets made with `generate_series` (`sql/06-01-*`), on your laptop only, not part of the schema; searched by its indexed `code` and by its unindexed `buyer_email`; a second bench of a million invented events in a thousand invented venues (`sql/06-02-load-test-events.sql`), to measure the search for events by date and city; the migration `events_starts_at_index`, an index on `events.starts_at` for that search, and the search itself (`sql/06-02-events-by-date-and-city.sql`) |
-| `l1-m7` | Level 1, Module 7 | MongoDB 8 in `compose.yaml` (service `mongo`, its own password `MONGO_PASSWORD` in `.env`, volume `tickethall-mongo`, `mongo/` mounted at `/mongo`); the collection `event_details`, one document of details per event, its `_id` the event's id in PostgreSQL, written with `insertOne`, `insertMany`, `updateOne` and `updateMany` (`mongo/07-01-*.js`); queried with comparison and logical operators, `$exists`, dot notation, a projection, `sort` and `limit`, and changed with `$set`, `$inc` and `$unset` (`mongo/07-02-*.js`); a check of what it must hold after each lesson (`*.check.js`); Redis 8 (service `redis`, its own password `REDIS_PASSWORD`, volume `tickethall-redis`, `redis/` mounted at `/redis`): each event's page under `event:<id>:page` and a view counter under `event:<id>:views`, written with `SET`, `INCR` and `DEL` (`redis/07-03-*.redis`); pages kept for a set number of seconds with `EXPIRE` and `SET ... EX`, read with `TTL`, made permanent with `PERSIST`, and an event page cached by hand (`redis/07-04-*.redis`); a check of the keys it must hold (`*.check.redis` against `*.check.out`) |
+| `l1-m7` | Level 1, Module 7 | MongoDB 8 in `compose.yaml` (service `mongo`, its own password `MONGO_PASSWORD` in `.env`, volume `tickethall-mongo`, `mongo/` mounted at `/mongo`); the collection `event_details`, one document of details per event, its `_id` the event's id in PostgreSQL, written with `insertOne`, `insertMany`, `updateOne` and `updateMany` (`mongo/07-01-*.js`); queried with comparison and logical operators, `$exists`, dot notation, a projection, `sort` and `limit`, and changed with `$set`, `$inc` and `$unset` (`mongo/07-02-*.js`); a check of what it must hold after each lesson (`*.check.js`); Redis 8 (service `redis`, its own password `REDIS_PASSWORD`, volume `tickethall-redis`, `redis/` mounted at `/redis`): each event's page under `event:<id>:page` and a view counter under `event:<id>:views`, written with `SET`, `INCR` and `DEL` (`redis/07-03-*.redis`); pages kept for a set number of seconds with `EXPIRE` and `SET ... EX`, read with `TTL`, made permanent with `PERSIST`, and an event page cached by hand (`redis/07-04-*.redis`); a check of the keys it must hold (`*.check.redis` against `*.check.out`); the Late Jazz Session's sign-up and the Poetry Slam's rules, found by fields inside them (`mongo/07-05-*.js`), an hourly view counter (`redis/07-05-*.redis`), and `event_page` in Python and TypeScript, which caches each event's page in Redis for 300 seconds (`MONGO_URL` and `REDIS_URL` in `.env`) |
 
 ## Checks
 
@@ -155,4 +164,6 @@ run when a collection holds other documents than the lessons show. Then every fi
 line by line, where `[1-9]*` stands for a TTL above 0. A last step
 checks that a key is gone once its lifetime runs out. Last, every script in `python/` and
 `typescript/` runs and must print exactly the rows its lesson
-shows.
+shows. `event_page` must build the Late Jazz Session's page on a
+cache miss, then hand it back from Redis with a lifetime of at most
+300 seconds.

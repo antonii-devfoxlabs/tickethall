@@ -486,6 +486,47 @@ jobs:
             }
           done
 
+          # Lesson 7.5, project step: event_page builds a page from
+          # PostgreSQL and MongoDB on a cache miss, keeps it in Redis
+          # for 300 seconds, and hands it back on the next run. Each
+          # language starts from no page in Redis.
+          late_jazz="<h1>Late Jazz Session</h1><p>15.00</p>"
+          late_jazz+="<p>Line-up: saxophone, piano, drums</p>"
+          late_jazz+="<p>Sign-up from 23:00, 4 slots</p>"
+          page_run() {
+            local folder="$1" command="$2" expected="$3"
+            echo "::group::$folder: $command <<< 8"
+            output="$(cd "$folder" && printf '8\n' | $command)"
+            output="${output#*: }"
+            echo "$output"
+            # Unquoted on purpose: the expected text is a pattern.
+            # shellcheck disable=SC2053
+            if [[ "$output" != $expected ]]; then
+              echo "::error file=$folder::printed another page"
+              exit 1
+            fi
+            echo "::endgroup::"
+          }
+          for language in python typescript; do
+            if [[ "$language" == python ]]; then
+              command="uv run --env-file ../.env event_page.py"
+            else
+              command="node --env-file=../.env event_page.ts"
+            fi
+            docker compose exec -T redis redis-cli DEL event:8:page
+            page_run "$language" "$command" \
+              "Cache miss: built from PostgreSQL and MongoDB
+          $late_jazz"
+            page_run "$language" "$command" \
+              "Cache hit: [1-9]* seconds left
+          $late_jazz"
+            ttl="$(docker compose exec -T redis redis-cli TTL event:8:page)"
+            (( ttl > 0 && ttl <= 300 )) || {
+              echo "::error::the page has no lifetime of 300 seconds"
+              exit 1
+            }
+          done
+
       - name: Stop the databases
         if: always()
         run: docker compose down -v

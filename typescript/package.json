@@ -4,7 +4,9 @@
   "type": "module",
   "dependencies": {
     "drizzle-orm": "^0.45.4",
-    "pg": "^8.23.1"
+    "mongodb": "^7.9.1",
+    "pg": "^8.23.1",
+    "redis": "^6.4.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
