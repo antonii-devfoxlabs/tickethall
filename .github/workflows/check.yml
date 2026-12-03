@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Start PostgreSQL from compose.yaml
+      - name: Start PostgreSQL and MongoDB from compose.yaml
         run: |
           cp .env.example .env
           docker compose up -d --wait
@@ -93,6 +93,32 @@ jobs:
               exit 1
             fi
             echo "no rows found"
+            echo "::endgroup::"
+          done
+
+      - name: Run the MongoDB scripts and their checks
+        run: |
+          shopt -s nullglob
+          # From lesson 7.1: every file of mongo/ runs in name order
+          # in the database tickethall, as the lessons type it in
+          # mongosh. A *.check.js file runs last and stops on a
+          # wrong count.
+          source .env
+          mongo_shell() {
+            docker compose exec -T mongo mongosh --quiet \
+              -u tickethall_admin -p "$MONGO_PASSWORD" \
+              --authenticationDatabase admin "$@" tickethall
+          }
+          for file in mongo/*.js; do
+            [[ "$file" == *.check.js ]] && continue
+            echo "::group::$file"
+            mongo_shell --file "/$file"
+            echo "::endgroup::"
+          done
+          for file in mongo/*.check.js; do
+            echo "::group::$file"
+            mongo_shell --file "/$file"
+            echo "all counts match"
             echo "::endgroup::"
           done
 
@@ -392,6 +418,6 @@ jobs:
             }
           done
 
-      - name: Stop PostgreSQL
+      - name: Stop the databases
         if: always()
         run: docker compose down -v

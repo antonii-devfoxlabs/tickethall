@@ -30,5 +30,22 @@ services:
     volumes:
       - ./migrations:/migrations
 
+  mongo:
+    image: mongo:8
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: tickethall_admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - tickethall-mongo:/data/db
+      - ./mongo:/mongo:ro
+    healthcheck:
+      test: mongosh --quiet --eval "db.adminCommand('ping').ok"
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
 volumes:
   tickethall-data:
+  tickethall-mongo:

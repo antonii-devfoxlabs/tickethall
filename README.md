@@ -47,9 +47,25 @@ docker compose run --rm dbmate up
 database has run. Each one runs once, in a transaction, and is
 recorded in the table `schema_migrations`.
 
-Stop it with `docker compose down`. The data stays in the volume
-`tickethall_tickethall-data` until you delete it with
-`docker compose down -v`.
+From Module 7 on, the same command also starts MongoDB, on
+`localhost`, port `27017`, for this computer only. Connect with
+`mongosh` inside its container, type the `MONGO_PASSWORD` from
+`.env` when it asks, then switch to Tickethall's database:
+
+```bash
+docker compose exec mongo mongosh -u tickethall_admin
+```
+
+```text
+use tickethall
+```
+
+The folder `mongo/` is mounted read-only at `/mongo`; run one of its
+files from inside `mongosh` with `load('/mongo/07-01-event-details.js')`.
+
+Stop it with `docker compose down`. The data stays in the volumes
+`tickethall_tickethall-data` and `tickethall_tickethall-mongo` until
+you delete them with `docker compose down -v`.
 
 ## Run the scripts
 
@@ -105,6 +121,7 @@ order behind.
 | `l1-m4` | Level 1, Module 4 | `sql/04-01-relationships.sql`, every foreign key read from `information_schema` (the lines of the ER diagram); `staff_members` and the table of pairs `venue_staff_members` (door staff, many-to-many with venues); the naming rules as a check (`04-01-names.check.sql`); `waitlist_entries`, the waiting list of a sold-out event; `refunds`, every column with its chosen type (an identity `id`, `numeric` money, a `CHECK` list, `timestamptz`); `promo_codes` and the table of pairs `promo_code_events`, the reviewed design of the module's project step. Thirteen tables, twelve foreign keys |
 | `l1-m5` | Level 1, Module 5 | `DATABASE_URL` in `.env.example`; `python/` (uv, psycopg) and `typescript/` (Node.js, node-postgres) with `events` and `venues` scripts that read the connection string from the environment; `events_in_city` and `buyer_orders`, which ask for a city or an email and send it as a parameter, and a CI step that runs them with injection inputs; the city page written three ways (SQL by hand, a query builder, an ORM: SQLAlchemy in Python, Drizzle in TypeScript), with the SQL each sends printed, and `buyer_orders_builder`; Eli's and Fay's orders placed in transactions (`sql/05-04-*`), one with a mistyped seat that must leave nothing behind, and `cancel_order`, which cancels an order and refunds it in one transaction; `migrations/` run by dbmate (a `dbmate` service in `compose.yaml`): `orders.id` becomes an identity and `orders.placed_at` records when an order was placed; three seats for the Harbour Jazz Trio and `place_order`, which places a whole order or none of it |
 | `l1-m6` | Level 1, Module 6 | A test bench for indexes: `load_test_tickets`, a million invented tickets made with `generate_series` (`sql/06-01-*`), on your laptop only, not part of the schema; searched by its indexed `code` and by its unindexed `buyer_email`; a second bench of a million invented events in a thousand invented venues (`sql/06-02-load-test-events.sql`), to measure the search for events by date and city; the migration `events_starts_at_index`, an index on `events.starts_at` for that search, and the search itself (`sql/06-02-events-by-date-and-city.sql`) |
+| `l1-m7` | Level 1, Module 7 | MongoDB 8 in `compose.yaml` (service `mongo`, its own password `MONGO_PASSWORD` in `.env`, volume `tickethall-mongo`, `mongo/` mounted at `/mongo`); the collection `event_details`, one document of details per event, its `_id` the event's id in PostgreSQL, written with `insertOne`, `insertMany`, `updateOne` and `updateMany` (`mongo/07-01-*.js`), and a check of what it must hold (`*.check.js`) |
 
 ## Checks
 
@@ -117,6 +134,8 @@ A file named `*.refused.sql` must fail:
 its first line is `-- expect: <text>`, and the error must contain
 that text. A file named `*.check.sql` is a query that lists bad
 rows: it must find none. The checks run after every other file, on
-the finished database. Last, every script in `python/` and
+the finished database. Then every file in `mongo/` runs in name order
+in MongoDB's database `tickethall`, and each `*.check.js` stops the
+run when a collection holds other documents than the lessons show. Last, every script in `python/` and
 `typescript/` runs and must print exactly the rows its lesson
 shows.
