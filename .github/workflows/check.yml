@@ -148,6 +148,66 @@ jobs:
           ask typescript "node --env-file=../.env buyer_orders.ts" \
           ana@example.com "{ id: 1, status: 'paid', total: '70.00' }"
 
+          # The query builder and ORM scripts also print the SQL they
+          # send. Keep only the rows: a tuple, an object or "a | b".
+          ask_rows() {
+            local folder="$1" command="$2" typed="$3" expected="$4"
+            echo "::group::$folder: $command <<< $typed"
+            output="$(cd "$folder" && printf '%s\n' "$typed" | $command)"
+            echo "$output"
+            rows="$(grep -E '^[({]| [|] ' <<< "${output#*: }" || true)"
+            if [[ "$rows" != "$expected" ]]; then
+              echo "::error file=$folder::printed other rows than expected"
+              exit 1
+            fi
+            echo "::endgroup::"
+          }
+          porto_rows="('Rua Stage', 'Open Mic Night')
+          ('Rua Stage', 'Night of Comedy')
+          ('Rua Stage', 'Poetry Slam')"
+          porto_objects="{ venue: 'Rua Stage', event: 'Open Mic Night' }
+          { venue: 'Rua Stage', event: 'Night of Comedy' }
+          { venue: 'Rua Stage', event: 'Poetry Slam' }"
+          porto_page="Rua Stage | Open Mic Night
+          Rua Stage | Night of Comedy
+          Rua Stage | Poetry Slam"
+          for way in sql builder; do
+            ask_rows python "uv run --env-file ../.env city_page_$way.py" \
+              Porto "$porto_rows"
+            ask_rows typescript "node --env-file=../.env city_page_$way.ts" \
+              Porto "$porto_objects"
+          done
+          ask_rows python "uv run --env-file ../.env city_page_orm.py" \
+            Porto "$porto_page"
+          ask_rows typescript "node --env-file=../.env city_page_orm.ts" \
+            Porto "$porto_page"
+          ask_rows python "uv run --env-file ../.env buyer_orders_builder.py" \
+            ana@example.com "(1, 'paid', Decimal('70.00'))"
+          ask_rows typescript \
+            "node --env-file=../.env buyer_orders_builder.ts" \
+            ana@example.com "{ id: 1, status: 'paid', total: '70.00' }"
+
+          # Lesson 5.3: what the ORMs hide. For Lisbon's two venues,
+          # SQLAlchemy sends one SELECT for the venues and one more per
+          # venue; Drizzle sends a single query.
+          lisbon_orm() {
+            (cd "$1" && printf 'Lisbon\n' | $2)
+          }
+          count="$(lisbon_orm python \
+            "uv run --env-file ../.env city_page_orm.py" \
+            | grep -c '^FROM events')"
+          [[ "$count" == 2 ]] || {
+            echo "::error::SQLAlchemy sent $count event queries, not 2"
+            exit 1
+          }
+          count="$(lisbon_orm typescript \
+            "node --env-file=../.env city_page_orm.ts" \
+            | grep -c 'Query: ')"
+          [[ "$count" == 1 ]] || {
+            echo "::error::Drizzle sent $count queries, not 1"
+            exit 1
+          }
+
           # Glued into the SQL, each input below would rewrite the query.
           # Sent as a parameter, it matches nothing and changes nothing.
           for typed in \
@@ -163,6 +223,16 @@ jobs:
               "$typed" ""
             ask typescript "node --env-file=../.env buyer_orders.ts" \
               "$typed" ""
+            for way in builder orm; do
+              ask_rows python "uv run --env-file ../.env city_page_$way.py" \
+                "$typed" ""
+              ask_rows typescript \
+                "node --env-file=../.env city_page_$way.ts" "$typed" ""
+            done
+            ask_rows python \
+              "uv run --env-file ../.env buyer_orders_builder.py" "$typed" ""
+            ask_rows typescript \
+              "node --env-file=../.env buyer_orders_builder.ts" "$typed" ""
           done
           docker compose exec -T db \
             psql -U tickethall_admin -d tickethall -c '\dt refunds' \
