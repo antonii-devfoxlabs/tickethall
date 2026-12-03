@@ -1,6 +1,6 @@
 -- Lesson 6.1: a test bench of 100,000 invented tickets, to measure
 -- searches on. It is not part of Tickethall's schema: run it on
--- your own laptop only. Lesson 6.1 then adds 900,000 more.
+-- your own laptop only. 06-01-more-load-test-tickets.sql adds more.
 \set ON_ERROR_STOP on
 
 DROP TABLE IF EXISTS load_test_tickets;
