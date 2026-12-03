@@ -34,6 +34,19 @@ mounted read-only at `/sql`:
 \i /sql/02-01-events.sql
 ```
 
+From Module 5 on, the schema changes only through migrations: the
+files in `migrations/`, applied by [dbmate](https://github.com/amacneil/dbmate),
+which runs in its own container. A new copy of the database runs
+the files of `sql/` first, then every migration:
+
+```bash
+docker compose run --rm dbmate up
+```
+
+`docker compose run --rm dbmate status` lists which migrations this
+database has run. Each one runs once, in a transaction, and is
+recorded in the table `schema_migrations`.
+
 Stop it with `docker compose down`. The data stays in the volume
 `tickethall_tickethall-data` until you delete it with
 `docker compose down -v`.
@@ -77,6 +90,11 @@ print the SQL they send before the rows.
 order and records its refund inside one transaction: both are
 saved, or, when a step fails, neither is.
 
+`place_order` asks for an email and seat ids (`8, 9`) and places one
+order for them inside a transaction. PostgreSQL picks the order's id;
+a seat that is sold or does not exist stops the script and leaves no
+order behind.
+
 ## What each tag holds
 
 | Tag | After | What it adds |
@@ -85,14 +103,16 @@ saved, or, when a step fails, neither is.
 | `l1-m2` | Level 1, Module 2 | Tables `events` and `venues` in `sql/`, mounted at `/sql`; nine events (one with no price yet, `NULL`), three venues, the home page's, the events page's and the venues page's queries; the changes of lesson 2.5, leaving eight events; then both tables built again with rules (primary key, `NOT NULL`, `UNIQUE`, `CHECK`, `DEFAULT`), the "what's on" queries, and three bad rows that must be refused (`*.refused.sql`) |
 | `l1-m3` | Level 1, Module 3 | `events` built again with `venue_id`, a foreign key to `venues`; `genres` and the table of pairs `event_genres` (many-to-many, `ON DELETE CASCADE` from events); venue 4, Ponte Club, with no events, genre 7, Folk, with none, the genres page's joins, the genres report's counts (`GROUP BY`, `HAVING`), the pages' lists with a subquery, `EXISTS`, `UNION ALL` and `WITH`; then `seats`, `orders` and `order_items`, the "tickets sold per event" report, and three checks that must find no rows (`*.check.sql`) |
 | `l1-m4` | Level 1, Module 4 | `sql/04-01-relationships.sql`, every foreign key read from `information_schema` (the lines of the ER diagram); `staff_members` and the table of pairs `venue_staff_members` (door staff, many-to-many with venues); the naming rules as a check (`04-01-names.check.sql`); `waitlist_entries`, the waiting list of a sold-out event; `refunds`, every column with its chosen type (an identity `id`, `numeric` money, a `CHECK` list, `timestamptz`); `promo_codes` and the table of pairs `promo_code_events`, the reviewed design of the module's project step. Thirteen tables, twelve foreign keys |
-| `l1-m5` | Level 1, Module 5 | `DATABASE_URL` in `.env.example`; `python/` (uv, psycopg) and `typescript/` (Node.js, node-postgres) with `events` and `venues` scripts that read the connection string from the environment; `events_in_city` and `buyer_orders`, which ask for a city or an email and send it as a parameter, and a CI step that runs them with injection inputs; the city page written three ways (SQL by hand, a query builder, an ORM: SQLAlchemy in Python, Drizzle in TypeScript), with the SQL each sends printed, and `buyer_orders_builder`; Eli's and Fay's orders placed in transactions (`sql/05-04-*`), one with a mistyped seat that must leave nothing behind, and `cancel_order`, which cancels an order and refunds it in one transaction |
+| `l1-m5` | Level 1, Module 5 | `DATABASE_URL` in `.env.example`; `python/` (uv, psycopg) and `typescript/` (Node.js, node-postgres) with `events` and `venues` scripts that read the connection string from the environment; `events_in_city` and `buyer_orders`, which ask for a city or an email and send it as a parameter, and a CI step that runs them with injection inputs; the city page written three ways (SQL by hand, a query builder, an ORM: SQLAlchemy in Python, Drizzle in TypeScript), with the SQL each sends printed, and `buyer_orders_builder`; Eli's and Fay's orders placed in transactions (`sql/05-04-*`), one with a mistyped seat that must leave nothing behind, and `cancel_order`, which cancels an order and refunds it in one transaction; `migrations/` run by dbmate (a `dbmate` service in `compose.yaml`): `orders.id` becomes an identity and `orders.placed_at` records when an order was placed; three seats for the Harbour Jazz Trio and `place_order`, which places a whole order or none of it |
 
 ## Checks
 
 `.github/workflows/check.yml` starts the database with this
 `compose.yaml`, checks that a database survives a new container,
 and runs every file in `sql/` in name order with
-`psql -v ON_ERROR_STOP=1`. A file named `*.refused.sql` must fail:
+`psql -v ON_ERROR_STOP=1`, with the migrations before the first file
+of lesson 5.5: each migration must also roll back and apply again.
+A file named `*.refused.sql` must fail:
 its first line is `-- expect: <text>`, and the error must contain
 that text. A file named `*.check.sql` is a query that lists bad
 rows: it must find none. The checks run after every other file, on

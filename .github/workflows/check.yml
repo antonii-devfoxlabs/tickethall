@@ -26,12 +26,31 @@ jobs:
           docker compose exec -T db \
             dropdb -U tickethall_admin practice
 
-      - name: Run the SQL files in order
+      - name: Run the SQL files and the migrations in order
         run: |
           shopt -s nullglob
+          # From lesson 5.5 on, the schema changes only through
+          # migrations: they run before the first file written after
+          # them. Each one must also undo and redo cleanly.
+          migrate() {
+            echo "::group::migrations"
+            local migration
+            docker compose run --rm dbmate up
+            for migration in migrations/*.sql; do
+              docker compose run --rm dbmate rollback
+            done
+            docker compose run --rm dbmate up
+            docker compose run --rm dbmate status
+            echo "::endgroup::"
+          }
+          migrated=false
           for file in sql/*.sql; do
             # Checks run in the next step, on the finished database.
             [[ "$file" == *.check.sql ]] && continue
+            if [[ "$migrated" == false && "$file" > sql/05-05 ]]; then
+              migrate
+              migrated=true
+            fi
             echo "::group::$file"
             if [[ "$file" == *.refused.sql ]]; then
               expected="$(head -n 1 "$file" | sed -n 's/^-- expect: //p')"
@@ -58,6 +77,7 @@ jobs:
             fi
             echo "::endgroup::"
           done
+          [[ "$migrated" == true ]] || migrate
 
       - name: Run the checks
         run: |
@@ -296,6 +316,80 @@ jobs:
               exit 1
             }
             echo "::endgroup::"
+          done
+
+          # Lesson 5.5, project step: place_order keeps a whole order
+          # or nothing. A sold seat after a free one must leave no
+          # order and no ticket behind; free seats make one order
+          # whose total is its tickets' sum.
+          order() {
+            local folder="$1" command="$2" seats="$3"
+            (cd "$folder" && { echo gus@example.com; sleep 1;
+              echo "$seats"; } | $command 2>&1)
+          }
+          refuse_order() {
+            local folder="$1" command="$2" seats="$3" seat="$4"
+            local before after
+            before="$(psql_value "SELECT count(*) FROM orders")"
+            echo "::group::$folder: place_order $seats"
+            if output="$(order "$folder" "$command" "$seats")"; then
+              echo "$output"
+              echo "::error::seat $seat is sold, the order must fail"
+              exit 1
+            fi
+            echo "$output"
+            [[ "$output" == *"Seat $seat is sold or does not exist"* ]] || {
+              echo "::error::stopped, but not on seat $seat"
+              exit 1
+            }
+            after="$(psql_value "SELECT count(*) FROM orders")"
+            [[ "$before" == "$after" ]] || {
+              echo "::error::a failed order left a row in orders"
+              exit 1
+            }
+            echo "::endgroup::"
+          }
+          place_order() {
+            local folder="$1" command="$2" seats="$3" expected="$4"
+            echo "::group::$folder: place_order $seats"
+            output="$(order "$folder" "$command" "$seats")"
+            echo "$output"
+            [[ "$output" == *"$expected" ]] || {
+              echo "::error::printed something else than: $expected"
+              exit 1
+            }
+            echo "::endgroup::"
+          }
+          refuse_order python "uv run --env-file ../.env place_order.py" \
+            "8, 4" 4
+          place_order python "uv run --env-file ../.env place_order.py" \
+            "8, 9" "Order 8 placed, total 84.00"
+          refuse_order typescript "node --env-file=../.env place_order.ts" \
+            "10, 4" 4
+          place_order typescript "node --env-file=../.env place_order.ts" \
+            "10" "Order 10 placed, total 42.00"
+          [[ "$(psql_value "SELECT count(*) FROM order_items
+            WHERE order_id IN (7, 9)")" == 0 ]] || {
+            echo "::error::a failed order left a ticket behind"
+            exit 1
+          }
+          [[ "$(psql_value "SELECT count(*) FROM orders
+            WHERE id IN (8, 10) AND placed_at IS NOT NULL")" == 2 ]] || {
+            echo "::error::new orders have no placed_at"
+            exit 1
+          }
+          [[ "$(psql_value "SELECT count(*) FROM orders
+            WHERE placed_at IS NULL")" == 6 ]] || {
+            echo "::error::orders 1 to 6 must keep placed_at unknown"
+            exit 1
+          }
+          for file in sql/*.check.sql; do
+            [[ -z "$(docker compose exec -T db \
+              psql -X -A -t -U tickethall_admin -d tickethall \
+              < "$file")" ]] || {
+              echo "::error file=$file::found rows after place_order"
+              exit 1
+            }
           done
 
       - name: Stop PostgreSQL
