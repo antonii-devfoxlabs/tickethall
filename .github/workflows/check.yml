@@ -238,6 +238,66 @@ jobs:
             psql -U tickethall_admin -d tickethall -c '\dt refunds' \
             | grep -q ' refunds '
 
+          # Lesson 5.4: cancel_order cancels a paid order and refunds it
+          # in one transaction. A refund the table refuses must leave
+          # the order paid; a good one does both. Each language starts
+          # from order 4 paid with no refund. The pause between the two
+          # typed lines lets Node's prompt read them one at a time.
+          psql_value() {
+            docker compose exec -T db \
+              psql -X -A -t -U tickethall_admin -d tickethall -c "$1"
+          }
+          cancel() {
+            local folder="$1" command="$2" reason="$3"
+            (cd "$folder" && { echo 4; sleep 1; echo "$reason"; } \
+              | $command 2>&1)
+          }
+          for language in python typescript; do
+            if [[ "$language" == python ]]; then
+              command="uv run --env-file ../.env cancel_order.py"
+            else
+              command="node --env-file=../.env cancel_order.ts"
+            fi
+            psql_value "UPDATE orders SET status = 'paid' WHERE id = 4;
+              DELETE FROM refunds WHERE order_id = 4;" > /dev/null
+            echo "::group::$language: cancel order 4, changed my mind"
+            if output="$(cancel "$language" "$command" "changed my mind")"
+            then
+              echo "$output"
+              echo "::error::a refused refund must stop the script"
+              exit 1
+            fi
+            echo "$output"
+            [[ "$output" == *refunds_reason_check* ]] || {
+              echo "::error::stopped, but not on the refund's check"
+              exit 1
+            }
+            [[ "$(psql_value "SELECT status FROM orders WHERE id = 4")" \
+              == paid ]] || {
+              echo "::error::order 4 was cancelled with no refund"
+              exit 1
+            }
+            echo "::endgroup::"
+            echo "::group::$language: cancel order 4, buyer asked"
+            output="$(cancel "$language" "$command" "buyer asked")"
+            echo "$output"
+            [[ "$output" == *"Order 4 cancelled, 35.00 refunded" ]] || {
+              echo "::error::printed something else than the refund"
+              exit 1
+            }
+            [[ "$(psql_value "SELECT status FROM orders WHERE id = 4")" \
+              == cancelled ]] || {
+              echo "::error::order 4 is not cancelled"
+              exit 1
+            }
+            [[ "$(psql_value "SELECT count(*) FROM refunds
+              WHERE order_id = 4 AND amount = 35.00")" == 1 ]] || {
+              echo "::error::order 4 has no refund of 35.00"
+              exit 1
+            }
+            echo "::endgroup::"
+          done
+
       - name: Stop PostgreSQL
         if: always()
         run: docker compose down -v
