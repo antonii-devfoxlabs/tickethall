@@ -1,6 +1,6 @@
--- Lesson 8.4: money per event from paid orders. An AI tool summed
--- orders.total, which the join repeats on every ticket of an order.
--- Checked: the events add up to the paid orders' total.
+-- Lesson 8.4: money per event from paid orders. The lesson's example
+-- AI answer summed orders.total, which the join repeats on every
+-- ticket of an order. Checked: the events add up to the paid total.
 SELECT events.name AS event, SUM(order_items.price) AS revenue
 FROM orders
 JOIN order_items ON order_items.order_id = orders.id
