@@ -30,27 +30,55 @@ jobs:
         run: |
           shopt -s nullglob
           # From lesson 5.5 on, the schema changes only through
-          # migrations: they run before the first file written after
-          # them. Each one must also undo and redo cleanly.
+          # migrations. Each lesson's migrations run just before the
+          # first file written after that lesson, from a folder that
+          # holds only them and the ones before: lesson 8.5's need
+          # the data of Module 8 (Cais Garden's capacity, 8.1). Each
+          # stage must also undo and redo its own files cleanly.
+          stages=(
+            "sql/05-05 20261203235959"
+            "sql/08-05 99999999999999"
+          )
+          stage=0
           migrate() {
-            echo "::group::migrations"
-            local migration
-            docker compose run --rm dbmate up
+            local newest="$1" migration version applied
+            echo "::group::migrations up to $newest"
+            rm -rf migrations/.ci-stage
+            mkdir migrations/.ci-stage
+            applied=0
             for migration in migrations/*.sql; do
-              docker compose run --rm dbmate rollback
+              version="$(basename "$migration")"
+              version="${version%%_*}"
+              if [[ "$version" -le "$newest" ]]; then
+                cp "$migration" migrations/.ci-stage/
+                applied=$((applied + 1))
+              fi
             done
-            docker compose run --rm dbmate up
-            docker compose run --rm dbmate status
+            dbmate() {
+              docker compose run --rm \
+                -e DBMATE_MIGRATIONS_DIR=/migrations/.ci-stage \
+                dbmate "$@"
+            }
+            local before
+            before="$(dbmate status | sed -n 's/^Applied: //p')"
+            dbmate up
+            for ((i = before; i < applied; i++)); do
+              dbmate rollback
+            done
+            dbmate up
+            dbmate status
+            rm -rf migrations/.ci-stage
             echo "::endgroup::"
           }
-          migrated=false
           for file in sql/*.sql; do
             # Checks run in the next step, on the finished database.
             [[ "$file" == *.check.sql ]] && continue
-            if [[ "$migrated" == false && "$file" > sql/05-05 ]]; then
-              migrate
-              migrated=true
-            fi
+            while ((stage < ${#stages[@]})); do
+              read -r after newest <<< "${stages[stage]}"
+              [[ "$file" > "$after" ]] || break
+              migrate "$newest"
+              stage=$((stage + 1))
+            done
             echo "::group::$file"
             if [[ "$file" == *.refused.sql ]]; then
               expected="$(head -n 1 "$file" | sed -n 's/^-- expect: //p')"
@@ -77,7 +105,11 @@ jobs:
             fi
             echo "::endgroup::"
           done
-          [[ "$migrated" == true ]] || migrate
+          while ((stage < ${#stages[@]})); do
+            read -r after newest <<< "${stages[stage]}"
+            migrate "$newest"
+            stage=$((stage + 1))
+          done
 
       - name: Run the checks
         run: |
