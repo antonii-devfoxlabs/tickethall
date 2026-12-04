@@ -1,5 +1,5 @@
 -- Lesson 8.3: tickets sold and revenue per venue, paid orders only.
--- Written with an AI tool's help; read and checked before it ran.
+-- The lesson's example of an AI tool's answer, read and checked.
 WITH paid_items AS (
   SELECT order_items.seat_id, order_items.price
   FROM order_items
