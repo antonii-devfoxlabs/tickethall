@@ -81,6 +81,28 @@ Stop it with `docker compose down`. The data stays in the volumes
 `tickethall_tickethall-redis` until you delete them with
 `docker compose down -v`.
 
+## This copy is local
+
+Everything here runs on your own computer: the **local**
+environment. psql shows it in its prompt, `local tickethall=#`,
+because `compose.yaml` hands it the file `psqlrc` (lesson 8.1).
+
+A database that is not yours, such as a team's staging copy or a
+live site's production database, is changed by other rules:
+
+1. Check where you are before every statement: the prompt and
+   `\conninfo`.
+2. Open the session read-only:
+   `SET default_transaction_read_only = on;`.
+3. Change the schema only with a migration, and data only with a
+   reviewed file in `sql/`, tried on staging first.
+4. Run that file inside `BEGIN READ WRITE;`, read the count it
+   prints, and `COMMIT` only when it is the count you planned.
+   Otherwise `ROLLBACK`.
+5. Have a backup before a big change.
+6. Real people's data stays in production: never on a laptop,
+   in staging, in a chat or in an AI tool.
+
 ## Run the scripts
 
 From Module 5, `python/` and `typescript/` hold the same scripts in
@@ -145,6 +167,7 @@ and `npm install`.
 | `l1-m5` | Level 1, Module 5 | `DATABASE_URL` in `.env.example`; `python/` (uv, psycopg) and `typescript/` (Node.js, node-postgres) with `events` and `venues` scripts that read the connection string from the environment; `events_in_city` and `buyer_orders`, which ask for a city or an email and send it as a parameter, and a CI step that runs them with injection inputs; the city page written three ways (SQL by hand, a query builder, an ORM: SQLAlchemy in Python, Drizzle in TypeScript), with the SQL each sends printed, and `buyer_orders_builder`; Eli's and Fay's orders placed in transactions (`sql/05-04-*`), one with a mistyped seat that must leave nothing behind, and `cancel_order`, which cancels an order and refunds it in one transaction; `migrations/` run by dbmate (a `dbmate` service in `compose.yaml`): `orders.id` becomes an identity and `orders.placed_at` records when an order was placed; three seats for the Harbour Jazz Trio and `place_order`, which places a whole order or none of it |
 | `l1-m6` | Level 1, Module 6 | A test bench for indexes: `load_test_tickets`, a million invented tickets made with `generate_series` (`sql/06-01-*`), on your laptop only, not part of the schema; searched by its indexed `code` and by its unindexed `buyer_email`; a second bench of a million invented events in a thousand invented venues (`sql/06-02-load-test-events.sql`), to measure the search for events by date and city; the migration `events_starts_at_index`, an index on `events.starts_at` for that search, and the search itself (`sql/06-02-events-by-date-and-city.sql`) |
 | `l1-m7` | Level 1, Module 7 | MongoDB 8 in `compose.yaml` (service `mongo`, its own password `MONGO_PASSWORD` in `.env`, volume `tickethall-mongo`, `mongo/` mounted at `/mongo`); the collection `event_details`, one document of details per event, its `_id` the event's id in PostgreSQL, written with `insertOne`, `insertMany`, `updateOne` and `updateMany` (`mongo/07-01-*.js`); queried with comparison and logical operators, `$exists`, dot notation, a projection, `sort` and `limit`, and changed with `$set`, `$inc` and `$unset` (`mongo/07-02-*.js`); a check of what it must hold after each lesson (`*.check.js`); Redis 8 (service `redis`, its own password `REDIS_PASSWORD`, volume `tickethall-redis`, `redis/` mounted at `/redis`): each event's page under `event:<id>:page` and a view counter under `event:<id>:views`, written with `SET`, `INCR` and `DEL` (`redis/07-03-*.redis`); pages kept for a set number of seconds with `EXPIRE` and `SET ... EX`, read with `TTL`, made permanent with `PERSIST`, and an event page cached by hand (`redis/07-04-*.redis`); a check of the keys it must hold (`*.check.redis` against `*.check.out`); the Late Jazz Session's sign-up, found by a field inside it, and the Poetry Slam's rules (`mongo/07-05-*.js`), and `event_page` in Python and TypeScript, which caches each event's page in Redis for 300 seconds (`MONGO_URL` and `REDIS_URL` in `.env`) |
+| `l1-m8` | Level 1, Module 8 | `psqlrc`, handed to psql by `compose.yaml`, so its prompt names the environment (`local tickethall=#`); Cais Garden's capacity and Ben's new email, each a reviewed file run inside `BEGIN READ WRITE` (`sql/08-01-*.sql`); a change refused in a read-only session (`08-01-read-only.refused.sql`) |
 
 ## Checks
 

@@ -5,11 +5,13 @@ services:
       POSTGRES_USER: tickethall_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
       POSTGRES_DB: tickethall
+      PSQLRC: /psqlrc
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - tickethall-data:/var/lib/postgresql/data
       - ./sql:/sql:ro
+      - ./psqlrc:/psqlrc:ro
     healthcheck:
       test: pg_isready -h 127.0.0.1 -U tickethall_admin -d tickethall
       interval: 2s

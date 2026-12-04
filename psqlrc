@@ -1,0 +1,4 @@
+-- Lesson 8.1: psql reads this file each time it starts. The prompt
+-- names the environment, so you always see where you are.
+\set PROMPT1 'local %/%R%x%# '
+\set PROMPT2 'local %/%R%x%# '
