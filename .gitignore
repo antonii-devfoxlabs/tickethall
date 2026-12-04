@@ -1,3 +1,5 @@
 .env
 .venv/
 node_modules/
+# Lesson 8.2: a backup holds the data itself, so it never goes into Git.
+backups/

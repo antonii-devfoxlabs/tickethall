@@ -96,6 +96,50 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: A backup restores whole, and brings back a table
+        run: |
+          # Lesson 8.2: a backup counts only after a tested restore.
+          # The copy goes into a new database, and its row counts
+          # must match the database it came from.
+          db() {
+            docker compose exec -T db "$@"
+          }
+          counts() {
+            db psql -X -A -t -v ON_ERROR_STOP=1 -U tickethall_admin \
+              -d "$1" -f /sql/08-02-row-counts.sql
+          }
+          db pg_dump -U tickethall_admin -d tickethall -Fc \
+            -f /backups/tickethall.dump
+          db createdb -U tickethall_admin tickethall_restore
+          db pg_restore -U tickethall_admin -d tickethall_restore \
+            /backups/tickethall.dump
+          original="$(counts tickethall)"
+          restored="$(counts tickethall_restore)"
+          echo "$restored"
+          if [[ "$original" != "$restored" ]]; then
+            echo "::error::the restored copy has other row counts"
+            exit 1
+          fi
+          db dropdb -U tickethall_admin tickethall_restore
+          # Your turn: every ticket deleted by mistake, then only
+          # that table's rows restored from the file.
+          db psql -v ON_ERROR_STOP=1 -U tickethall_admin -d tickethall \
+            -c 'DELETE FROM order_items;'
+          db pg_restore -U tickethall_admin -d tickethall --data-only \
+            --table=order_items /backups/tickethall.dump
+          empty_orders="$(db psql -X -A -t -v ON_ERROR_STOP=1 \
+            -U tickethall_admin -d tickethall \
+            -f /sql/03-05-orders-empty.check.sql)"
+          if [[ -n "$empty_orders" ]]; then
+            echo "$empty_orders"
+            echo "::error::paid orders lost their tickets"
+            exit 1
+          fi
+          [[ "$(counts tickethall)" == "$original" ]] || {
+            echo "::error::the database differs from its backup"
+            exit 1
+          }
+
       - name: Run the MongoDB scripts and their checks
         run: |
           shopt -s nullglob
